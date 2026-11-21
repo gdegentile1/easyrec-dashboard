@@ -539,6 +539,7 @@ public class JdbcDashboardDao implements DashboardDao {
      * any more is removed - after the links pointing at it are cleared, since
      * LINKED_PATTERN_ID references the same table.
      */
+    @SuppressWarnings("java:S2077") // only "?" placeholders are concatenated; ids are bound
     private void deletePatternRows(Connection connection, List<Integer> runIds,
                                    Map<String, Integer> removed) throws SQLException {
         removed.merge("ER_DASHBOARD_PATTERN_STAT",
@@ -617,6 +618,7 @@ public class JdbcDashboardDao implements DashboardDao {
         }
     }
 
+    @SuppressWarnings("java:S2077") // table/column are literals from callers; ids are bound to "?" placeholders
     private int deleteByIds(Connection connection, String table, String column,
                             Collection<Integer> ids) throws SQLException {
         int total = 0;
