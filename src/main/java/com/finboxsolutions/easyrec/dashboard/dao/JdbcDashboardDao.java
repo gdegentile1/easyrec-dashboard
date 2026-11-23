@@ -78,7 +78,7 @@ public class JdbcDashboardDao implements DashboardDao {
     private static final String ROW_STAT_COLUMNS =
             "RUN_ID, TEMPLATE_ID, STATUS, ROWS_SOURCE, ROWS_TARGET, MISSING_SOURCE, "
             + "MISSING_TARGET, UNMATCHED, MATCHED, FORCE_MATCHED, NB_COMMENTS, FILTER, "
-            + "MATCH_TYPE, PIVOT_BREAKDOWN";
+            + "MATCH_TYPE, PIVOT_BREAKDOWN, AGGREGATE_MATCHED";
 
     private static final String COL_STAT_COLUMNS =
             "RUN_ID, TEMPLATE_ID, COL_LABEL, COL_CLASS, COL_TOLERANCE, COL_MATCH_PCT, "
@@ -190,6 +190,30 @@ public class JdbcDashboardDao implements DashboardDao {
         return queryByIds(
                 "SELECT " + ROW_STAT_COLUMNS + " FROM ER_DASHBOARD_STAT_ROWS WHERE RUN_ID IN ",
                 " ORDER BY RUN_ID, TEMPLATE_ID", runIds, JdbcDashboardDao::readRowStats);
+    }
+
+    @Override
+    public List<RowStats> findLatestRowStats(Collection<Integer> templateIds, Integer beforeRunId) {
+        // Correlated MAX rather than a window function: it runs on every dialect the
+        // dashboard supports. ROW_STAT_COLUMNS are unqualified and resolve to the outer table.
+        String before = (beforeRunId == null) ? "" : " AND LATEST.RUN_ID < ?";
+        List<RowStats> results = new ArrayList<>();
+        for (List<Integer> chunk : Sql.chunks(new LinkedHashSet<>(templateIds))) {
+            results.addAll(query("SELECT " + ROW_STAT_COLUMNS + " FROM ER_DASHBOARD_STAT_ROWS STATS "
+                    + "WHERE STATS.TEMPLATE_ID IN " + Sql.placeholders(chunk.size())
+                    + " AND STATS.RUN_ID = (SELECT MAX(LATEST.RUN_ID) FROM ER_DASHBOARD_STAT_ROWS LATEST "
+                    + "WHERE LATEST.TEMPLATE_ID = STATS.TEMPLATE_ID" + before + ")"
+                    + " ORDER BY STATS.TEMPLATE_ID", statement -> {
+                        int index = 1;
+                        for (Integer id : chunk) {
+                            statement.setInt(index++, id);
+                        }
+                        if (beforeRunId != null) {
+                            statement.setInt(index, beforeRunId);
+                        }
+                    }, JdbcDashboardDao::readRowStats));
+        }
+        return results;
     }
 
     @Override
@@ -805,7 +829,8 @@ public class JdbcDashboardDao implements DashboardDao {
                 Sql.count(rows, "NB_COMMENTS"),
                 rows.getString("FILTER"),
                 rows.getString("MATCH_TYPE"),
-                rows.getString("PIVOT_BREAKDOWN"));
+                rows.getString("PIVOT_BREAKDOWN"),
+                Sql.count(rows, "AGGREGATE_MATCHED"));
     }
 
     private static ColumnStats readColumnStats(ResultSet rows) throws SQLException {

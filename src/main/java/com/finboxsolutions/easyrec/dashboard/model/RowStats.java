@@ -21,7 +21,16 @@ public record RowStats(
         long nbComments,
         String filter,
         String matchType,
-        String pivotBreakdown) {
+        String pivotBreakdown,
+        long aggregateMatched) {
+
+    /** Without the rows matched by an aggregate matching pass (none, or not read). */
+    public RowStats(int runId, Integer templateId, Integer statusCode, long rowsSource, long rowsTarget,
+            long missingSource, long missingTarget, long unmatched, long matched, long forceMatched,
+            long nbComments, String filter, String matchType, String pivotBreakdown) {
+        this(runId, templateId, statusCode, rowsSource, rowsTarget, missingSource, missingTarget, unmatched,
+                matched, forceMatched, nbComments, filter, matchType, pivotBreakdown, 0L);
+    }
 
     public StatusLabel status() {
         return StatusScope.RECONCILIATION.labelOf(statusCode);

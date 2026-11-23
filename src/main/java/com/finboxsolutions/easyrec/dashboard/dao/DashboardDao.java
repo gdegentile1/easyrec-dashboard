@@ -46,6 +46,15 @@ public interface DashboardDao {
     /** Row statistics of the given runs. A run has one row per template it reconciled. */
     List<RowStats> findRowStats(Collection<Integer> runIds);
 
+    /**
+     * The row statistics of the latest run of each template.
+     *
+     * @param templateIds the templates
+     * @param beforeRunId only runs before this RUN_ID, null for no limit
+     * @return at most one row per template, none for a template never reconciled
+     */
+    List<RowStats> findLatestRowStats(Collection<Integer> templateIds, Integer beforeRunId);
+
     List<ColumnStats> findColumnStats(int runId, int templateId);
 
     /** Column statistics for several (run, template) pairs at once, keyed by run id. */
