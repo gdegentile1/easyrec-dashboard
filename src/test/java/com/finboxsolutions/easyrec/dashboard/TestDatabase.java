@@ -187,6 +187,17 @@ public final class TestDatabase {
                 + "VALUES (" + runId + ", " + batchId + ", 0, " + templateId + ", 1, 0)");
     }
 
+    /** A run of a project with its aliases and time, for the trend of a template */
+    public TestDatabase run(int runId, int batchId, int templateId, String project, String source, String target, String sysTime) {
+        return exec("INSERT INTO ER_DASHBOARD_RUN (RUN_ID, BATCH_ID, REC_TYPE, TEMPLATE_ID, PROJECT_PATH, SOURCE_ALIAS, TARGET_ALIAS, STATUS, SYS_TIME, PURGE_STATUS) "
+                + "VALUES (" + runId + ", " + batchId + ", 0, " + templateId + ", " + quote(project) + ", " + quote(source) + ", " + quote(target)
+                + ", 1, " + (sysTime == null ? "NULL" : "TIMESTAMP '" + sysTime + "'") + ", 0)");
+    }
+
+    private static String quote(String value) {
+        return value == null ? "NULL" : "'" + value.replace("'", "''") + "'";
+    }
+
     public TestDatabase context(int runId, int position, int templateId) {
         return exec("INSERT INTO ER_DASHBOARD_RUN_CONTEXT (RUN_ID, POSITION, TEMPLATE_ID, STATUS) VALUES ("
                 + runId + ", " + position + ", " + templateId + ", 0)");

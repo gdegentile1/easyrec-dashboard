@@ -10,6 +10,7 @@ import com.finboxsolutions.easyrec.dashboard.model.RowStats;
 import com.finboxsolutions.easyrec.dashboard.model.RunContextRow;
 import com.finboxsolutions.easyrec.dashboard.model.RunRow;
 import com.finboxsolutions.easyrec.dashboard.model.TemplateRow;
+import com.finboxsolutions.easyrec.dashboard.model.TemplateTrendPoint;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -54,6 +55,21 @@ public interface DashboardDao {
      * @return at most one row per template, none for a template never reconciled
      */
     List<RowStats> findLatestRowStats(Collection<Integer> templateIds, Integer beforeRunId);
+
+    /**
+     * The breaks of one reconciliation template over the exported runs of the same test:
+     * the same project, template and source and target aliases (a null alias matches a run
+     * exported without one).
+     *
+     * @param projectPath the project, as the export stores it (PROJECT_PATH)
+     * @param templatePath the template's full path (ER_DASHBOARD_TEMPLATE.FULL_PATH)
+     * @param sourceAlias the source alias, case ignored
+     * @param targetAlias the target alias, case ignored
+     * @param max the number of runs at most
+     * @return the most recent runs, oldest first
+     */
+    List<TemplateTrendPoint> findTemplateTrend(String projectPath, String templatePath, String sourceAlias,
+            String targetAlias, int max);
 
     List<ColumnStats> findColumnStats(int runId, int templateId);
 

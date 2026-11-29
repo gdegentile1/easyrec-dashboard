@@ -11,6 +11,7 @@ import com.finboxsolutions.easyrec.dashboard.model.RowStats;
 import com.finboxsolutions.easyrec.dashboard.model.RunContextRow;
 import com.finboxsolutions.easyrec.dashboard.model.RunRow;
 import com.finboxsolutions.easyrec.dashboard.model.TemplateRow;
+import com.finboxsolutions.easyrec.dashboard.model.TemplateTrendPoint;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
@@ -190,6 +191,38 @@ public class JdbcDashboardDao implements DashboardDao {
         return queryByIds(
                 "SELECT " + ROW_STAT_COLUMNS + " FROM ER_DASHBOARD_STAT_ROWS WHERE RUN_ID IN ",
                 " ORDER BY RUN_ID, TEMPLATE_ID", runIds, JdbcDashboardDao::readRowStats);
+    }
+
+    @Override
+    public List<TemplateTrendPoint> findTemplateTrend(String projectPath, String templatePath, String sourceAlias,
+            String targetAlias, int max) {
+        if (projectPath == null || templatePath == null || max <= 0) {
+            return new ArrayList<>();
+        }
+        // a run holds the project and its aliases, the row statistics one line per template
+        String sql = "SELECT r.RUN_ID, r.SYS_TIME, r.SYS_DATE, s.UNMATCHED, s.MISSING_SOURCE, s.MISSING_TARGET"
+                + " FROM ER_DASHBOARD_STAT_ROWS s"
+                + " JOIN ER_DASHBOARD_RUN r ON r.RUN_ID = s.RUN_ID"
+                + " JOIN ER_DASHBOARD_TEMPLATE t ON t.TEMPLATE_ID = s.TEMPLATE_ID"
+                + " WHERE t.FULL_PATH = ? AND r.PROJECT_PATH = ?"
+                + (sourceAlias == null ? " AND r.SOURCE_ALIAS IS NULL" : " AND UPPER(r.SOURCE_ALIAS) = UPPER(?)")
+                + (targetAlias == null ? " AND r.TARGET_ALIAS IS NULL" : " AND UPPER(r.TARGET_ALIAS) = UPPER(?)")
+                + " ORDER BY r.RUN_ID DESC";
+        List<TemplateTrendPoint> points = query(sql, statement -> {
+            int index = 1;
+            statement.setString(index++, templatePath);
+            statement.setString(index++, projectPath);
+            if (sourceAlias != null) {
+                statement.setString(index++, sourceAlias);
+            }
+            if (targetAlias != null) {
+                statement.setString(index, targetAlias);
+            }
+        }, rows -> new TemplateTrendPoint(rows.getInt("RUN_ID"), Sql.epochMillis(rows, "SYS_TIME", "SYS_DATE"),
+                rows.getLong("UNMATCHED"), rows.getLong("MISSING_SOURCE"), rows.getLong("MISSING_TARGET")));
+        List<TemplateTrendPoint> last = new ArrayList<>(points.subList(0, Math.min(max, points.size())));
+        java.util.Collections.reverse(last);
+        return last;
     }
 
     @Override
